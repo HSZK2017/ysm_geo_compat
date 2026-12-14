@@ -1,5 +1,7 @@
 # YSM GEO Compat
 
+[下载最新版](https://github.com/HSZK2017/ysm_geo_compat/releases/latest) · [历史版本与更新日志](CHANGELOG.md) · [安装](#安装) · [配置](#配置) · [构建](#构建)
+
 将 Touhou Little Maid（车万女仆，TLM）模型包中的 GEO 模型在运行时转换为 Epic Fight 的 SkinnedMesh，使自定义女仆模型可以直接使用史诗战斗（Epic Fight）的战斗动画系统。
 
 **本模组不包含任何 YSM 模型支持**（不解析 `config/yes_steve_model`、不解密 `.ysm` 包）。玩家 YSM 模型与"使用 YSM 模型的女仆"由 **YSM_EpicFight_Compat** 模组负责；两者共存时，本模组在女仆渲染钩子上对 YSM 女仆主动让位。
@@ -7,7 +9,7 @@
 | 项目 | 值 |
 |---|---|
 | Mod ID | `ysm_geo_compat` |
-| 当前版本 | `1.1.2` |
+| 当前版本 | [1.1.3](https://github.com/HSZK2017/ysm_geo_compat/releases/tag/1.1.3) |
 | Minecraft | 1.20.1（Forge `[47,)`） |
 | 必装依赖 | Epic Fight `[20.14,)`（与 EpicFight_TouhouLittleMaid 自身区间保持一致，原因见下） |
 | 可选依赖 | Touhou Little Maid `[1.5,)`、EpicFight_TouhouLittleMaid `[1.1,)`、YSM_EpicFight_Compat（YSM 女仆支持） |
@@ -175,21 +177,22 @@ $main = '..\ysm_epicfight_compat'
 
 ## 构建
 
-要求：JDK 17+（Gradle 运行使用 JDK 21，见 `gradle.properties`）。
+使用 JDK 17 和仓库自带的 Gradle 8.8。Windows PowerShell 使用 `.\gradlew.bat`，Linux 和 macOS 使用 `./gradlew`。首次构建需要联网下载 Gradle 和 Forge 依赖。
 
 ```bash
-./gradlew build     # 产物：build/libs/YSM_GEO_Compat-1.20.1-1.1.2.jar（无内嵌库，无 -all 变体）
+./gradlew build     # 产物：build/libs/YSM_GEO_Compat-1.20.1-1.1.3.jar（无内嵌库，无 -all 变体）
 ./gradlew test      # 单元测试（molang 求值/路径围栏/关节表与骨名归一化）
+./gradlew build releaseChecksum  # 测试、打包并在最终 JAR 旁生成 .sha256 文件
 ```
 
 依赖来源：Epic Fight（Modrinth Maven）、TLM / EFTLM（本地 `libs/` flatDir）。
 
-> 若构建报 `maven.minecraftforge.net` 证书校验失败，请把变通开关放在**用户级** `~/.gradle/gradle.properties`（例如 `-Dnet.minecraftforge.gradle.check.certs=false`），不要提交到项目里——那会关闭所有人的构件证书校验。
+发布时在 `gradle.properties` 更新 `mod_version`，构建会将同一版本写入 JAR 文件名和 `META-INF/mods.toml`。同步更新 README 和 [更新日志](CHANGELOG.md)。使用与版本号完全一致的标签（例如 `1.1.3`），从该提交构建，上传 JAR 和对应的 `.sha256`，并核对下载文件。旧标签及其大小写见[发布记录](CHANGELOG.md)。
 
 ## 安装
 
-1. 将 `YSM_GEO_Compat-1.20.1-1.1.2.jar` 放入 `mods/`。
-2. 必装 Epic Fight；女仆支持需 Touhou Little Maid + EpicFight_TouhouLittleMaid。
+1. 使用 Minecraft 1.20.1、Forge 47 和 Epic Fight 20.14 以上版本。女仆功能还需要 Touhou Little Maid 和 EpicFight_TouhouLittleMaid（EFTLM）。
+2. 先确认 EFTLM 或整合包是否已内置 GEO。已内置时优先使用配套版本，避免重复安装。需要独立安装时，从 [Releases](https://github.com/HSZK2017/ysm_geo_compat/releases) 下载 `YSM_GEO_Compat-1.20.1-1.1.3.jar` 放入 `mods/`。源码压缩包和 `.sha256` 校验文件无需放入游戏。
 3. 需要玩家 YSM 模型或 YSM 女仆时，同时安装 YSM_EpicFight_Compat（本模组与其共存时仅处理 TLM 模型）。
 
 ## 使用
@@ -198,7 +201,7 @@ $main = '..\ysm_epicfight_compat'
 - 战斗中（EF 接管渲染）显示默认形态；空闲时 molang 驱动的变体（低血狐狸、手持御币魔法阵等）正常切换。
 - 模型文件变更后按 `F3+T` 触发重新转换（贴图与运行时脚本一并失效重载）。
 - 联机服务器若安装本模组并将 TLM 包放在 `tlm_custom_pack`，客户端可自动获取当前女仆使用的包；服务器没有对应包或同步通道时继续使用本地模型及原有渲染回退。下载缓存位于 `config/ysm_geo_compat/server_models/<服务器 ID>`，不会写入 `tlm_custom_pack`；下次使用该服务器缓存时会清理异常中断遗留的临时下载文件和解压目录。
-- 模型包同步协议已更新至 `1.1.0`。从模组 `1.1.1` 升级时，请同时更新客户端和服务端以继续使用模型包同步。等待响应或下载停滞时会释放下载名额并延后重试。
+- GEO 1.1.2 和 1.1.3 均使用模型包同步协议 `1.1.0`。从模组 `1.1.1` 升级时，请同时更新客户端和服务端以继续使用模型包同步。等待响应或下载停滞时会释放下载名额并延后重试。
 
 ## 配置
 
