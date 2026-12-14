@@ -1,0 +1,78 @@
+// Build entirely from a pinned source bundle. Each mod loads only its private classes.
+def bundle = file('vendor/ysm-model-core-sources.zip')
+def checksum = file('vendor/ysm-model-core-sources.sha256')
+def upstream = providers.gradleProperty('modelCoreBundle')
+def sha256 = { File file ->
+    java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance('SHA-256').digest(file.bytes))
+}
+def verifyCore = tasks.register('verifyModelCore') {
+    group = 'verification'
+    description = 'Check the source pin and optionally compare with a freshly built modelCoreBundle.'
+    inputs.files(bundle, checksum)
+    doLast {
+        def hash = sha256(bundle)
+        if (hash != checksum.text.trim()) throw new GradleException('Shared model sources differ from their pin')
+        if (upstream.present && sha256(file(upstream.get())) != hash) {
+            throw new GradleException('Shared model sources differ from the provided upstream bundle. Run updateModelCore.')
+        }
+    }
+}
+def updateCore = tasks.register('updateModelCore') {
+    group = 'build setup'
+    description = 'Pin the source archive built by the main mod with -p model-core embedSources.'
+    doLast {
+        if (!upstream.present) throw new GradleException('Specify -PmodelCoreBundle=<path to ysm-model-core-sources.zip>')
+        File source = file(upstream.get())
+        new java.util.zip.ZipFile(source).withCloseable { archive ->
+            for (String path : ['LICENSE', 'model/BipedMapping.java', 'ysm/YSMGeoModel.java', 'ysm/script/Molang.java']) {
+                if (!archive.getEntry(path)) throw new GradleException("Invalid model core, missing $path")
+            }
+        }
+        if (source.canonicalFile != bundle.canonicalFile) {
+            java.nio.file.Files.copy(source.toPath(), bundle.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        checksum.setText(sha256(bundle) + '\n', 'UTF-8')
+    }
+}
+verifyCore.configure { mustRunAfter updateCore }
+
+// Keep the historic GEO binary names. Only package declarations and qualified
+// names are relocated, never the geometry or profile logic.
+def generateCore = tasks.register('generateModelCore', Sync) {
+    dependsOn verifyCore
+    from(zipTree(bundle)) {
+        include '**/*.java'
+        filteringCharset = 'UTF-8'
+        eachFile { details ->
+            def target = [
+                'ysm/YSMGeoModel.java': 'YSMGeoModel.java',
+                'gpu/GlRenderState.java': 'renderer/GlRenderState.java',
+                'model/library/DelayedReleaseQueue.java': 'model/DelayedReleaseQueue.java'
+            ].get(details.path, details.path)
+            if (target == 'renderer/GlRenderState.java') {
+                details.filter { String line ->
+                    line.replace('package com.ysmef.compat.gpu;', 'package com.ysmef.geomodel.renderer;')
+                        .replace('package com.ysmef.geomodel.gpu;', 'package com.ysmef.geomodel.renderer;')
+                }
+            }
+            details.path = 'com/ysmef/geomodel/' + target
+        }
+        filter { String line ->
+            line.replace('package com.ysmef.compat.ysm;', 'package com.ysmef.geomodel;')
+                .replace('com.ysmef.compat.ysm.YSMGeoModel', 'com.ysmef.geomodel.YSMGeoModel')
+                .replace('com.ysmef.compat.model.library', 'com.ysmef.geomodel.model')
+                .replace('com.ysmef.compat', 'com.ysmef.geomodel')
+        }
+    }
+    into layout.buildDirectory.dir('generated/sources/modelCore')
+    includeEmptyDirs = false
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+sourceSets.main.java.srcDir(generateCore)
+jar {
+    from(zipTree(bundle)) {
+        include 'LICENSE'
+        into 'META-INF'
+        rename 'LICENSE', 'ysm-model-core-LICENSE'
+    }
+}

@@ -61,6 +61,11 @@ class MolangTest {
     }
 
     @Test
+    void nestedFunctionsPreserveTheOuterArgumentBuffer() {
+        assertEquals(8.0, eval("math.pow(2, math.abs(-3))"), 1e-9);
+    }
+
+    @Test
     void functionCallsReceiveExactArgumentCount() {
         RecordingEnv env = new RecordingEnv();
         eval("math.min(1, 2)", env);

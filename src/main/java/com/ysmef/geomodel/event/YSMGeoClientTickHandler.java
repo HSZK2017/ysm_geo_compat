@@ -3,6 +3,7 @@ package com.ysmef.geomodel.event;
 import com.ysmef.geomodel.YSMGeoCompat;
 import com.ysmef.geomodel.model.TlmModelLibrary;
 import com.ysmef.geomodel.model.YSMMeshLibrary;
+import com.ysmef.geomodel.model.runtime.YSMRuntimeBridge;
 import com.ysmef.geomodel.model.runtime.YSMRuntimeModel;
 import com.ysmef.geomodel.network.TlmPackClient;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -27,6 +28,7 @@ public final class YSMGeoClientTickHandler {
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
+            YSMRuntimeBridge.resetCurrentEntities();
             YSMMeshLibrary.processPendingTextureUploads();
         }
     }
@@ -53,6 +55,7 @@ public final class YSMGeoClientTickHandler {
 
     @SubscribeEvent
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        YSMRuntimeBridge.resetCurrentEntities();
         YSMRuntimeModel.clearAnimators();
         TlmPackClient.clear();
     }

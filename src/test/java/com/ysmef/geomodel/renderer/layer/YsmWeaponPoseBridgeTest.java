@@ -15,6 +15,26 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 class YsmWeaponPoseBridgeTest {
     @Test
+    void nestedMaidAndCancelledDrawRestoreTheOuterEntity() {
+        var world = new Object();
+        var preview = new Object();
+        YsmWeaponPoseBridge.begin(world, new Object());
+        try {
+            YsmWeaponPoseBridge.begin(preview, new Object());
+            assertSame(preview, YsmWeaponPoseBridge.currentEntity());
+            YsmWeaponPoseBridge.end(); // cancelled before a mesh was drawn
+            for (int pass = 0; pass < 3; pass++) {
+                assertSame(world, YsmWeaponPoseBridge.currentEntity());
+            }
+            YsmWeaponPoseBridge.clear(); // disconnect or abandoned render
+            org.junit.jupiter.api.Assertions.assertNull(YsmWeaponPoseBridge.currentEntity());
+        } finally {
+            YsmWeaponPoseBridge.end();
+            YsmWeaponPoseBridge.clear();
+        }
+    }
+
+    @Test
     void restPoseWeaponAnchorMovesWithTheModelInsteadOfStayingAtReferenceHeight() {
         Armature source = posedArmature("reference", 1.0F);
         Armature small = posedArmature("small", 0.45F);

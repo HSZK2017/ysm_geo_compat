@@ -1,10 +1,10 @@
 package com.ysmef.geomodel.renderer.layer;
 
+import com.ysmef.geomodel.model.runtime.RenderScope;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 
-import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,33 +19,30 @@ import java.util.Map;
  */
 public final class YsmWeaponPoseBridge {
     private static final String[] GRIP_JOINTS = {"Tool_R", "Tool_L", "Hand_R", "Hand_L"};
-    private static final ThreadLocal<ArrayDeque<Scope>> SCOPES = new ThreadLocal<>();
+    private static final RenderScope<Scope> SCOPES = new RenderScope<>();
 
     private YsmWeaponPoseBridge() {}
 
     public static void begin(Object entity, Object patch) {
-        ArrayDeque<Scope> scopes = SCOPES.get();
-        if (scopes == null) {
-            scopes = new ArrayDeque<>();
-            SCOPES.set(scopes);
-        }
-        scopes.push(new Scope(entity, patch));
+        SCOPES.push(new Scope(entity, patch));
     }
 
     public static void end() {
-        ArrayDeque<Scope> scopes = SCOPES.get();
-        if (scopes != null && !scopes.isEmpty()) {
-            scopes.pop();
-        }
-        if (scopes == null || scopes.isEmpty()) {
-            SCOPES.remove();
-        }
+        SCOPES.pop();
+    }
+
+    public static Object currentEntity() {
+        Scope scope = SCOPES.current();
+        return scope == null ? null : scope.entity;
+    }
+
+    public static void clear() {
+        SCOPES.clear();
     }
 
     /** Called only after the mesh has posed its rebound armature for this draw. */
     public static void capture(Object entity, Armature source, OpenMatrix4f[] sourcePoses, Armature rebound) {
-        ArrayDeque<Scope> scopes = SCOPES.get();
-        Scope scope = scopes == null ? null : scopes.peek();
+        Scope scope = SCOPES.current();
         if (scope == null || scope.entity != entity || source == null || rebound == null
                 || sourcePoses == null || sourcePoses != source.getPoseMatrices()) {
             return;
@@ -79,8 +76,7 @@ public final class YsmWeaponPoseBridge {
      */
     public static OpenMatrix4f[] posesFor(Object entity, Object patch, Armature source,
                                           OpenMatrix4f[] poses) {
-        ArrayDeque<Scope> scopes = SCOPES.get();
-        Scope scope = scopes == null ? null : scopes.peek();
+        Scope scope = SCOPES.current();
         if (scope == null || scope.entity != entity || scope.patch != patch || scope.snapshot == null
                 || scope.snapshot.source != source || scope.snapshot.sourcePoses != poses || poses == null) {
             return poses;
@@ -95,8 +91,7 @@ public final class YsmWeaponPoseBridge {
      * body, armor, and another entity's armature must keep their original poses.
      */
     public static OpenMatrix4f[] posesForCurrentItem(Armature source, OpenMatrix4f[] poses) {
-        ArrayDeque<Scope> scopes = SCOPES.get();
-        Scope scope = scopes == null ? null : scopes.peek();
+        Scope scope = SCOPES.current();
         if (scope == null || scope.itemLayerDepth == 0 || scope.snapshot == null
                 || scope.snapshot.source != source || scope.snapshot.sourcePoses != poses) {
             return poses;
@@ -107,8 +102,7 @@ public final class YsmWeaponPoseBridge {
     }
 
     public static boolean beginItemLayer(Object entity, Object patch, Armature source) {
-        ArrayDeque<Scope> scopes = SCOPES.get();
-        Scope scope = scopes == null ? null : scopes.peek();
+        Scope scope = SCOPES.current();
         if (scope != null && scope.entity == entity && scope.patch == patch
                 && scope.snapshot != null && scope.snapshot.source == source) {
             scope.itemLayerDepth++;
@@ -121,8 +115,7 @@ public final class YsmWeaponPoseBridge {
         if (!entered) {
             return;
         }
-        ArrayDeque<Scope> scopes = SCOPES.get();
-        Scope scope = scopes == null ? null : scopes.peek();
+        Scope scope = SCOPES.current();
         if (scope != null && scope.itemLayerDepth > 0) {
             scope.itemLayerDepth--;
         }

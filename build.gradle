@@ -124,3 +124,5 @@ tasks.withType(JavaCompile).configureEach {
     // an annotation-processor error (the mixin is runtime-optional).
     options.compilerArgs += '-AMSG_MIXIN_SOFT_TARGET_NOT_FOUND=warning'
 }
+
+apply from: 'gradle/model-core.gradle'

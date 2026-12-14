@@ -3,6 +3,7 @@ package com.ysmef.geomodel.model.runtime;
 import com.ysmef.geomodel.model.EFMeshJsonWriter;
 import com.ysmef.geomodel.model.YSMMesh;
 import com.ysmef.geomodel.renderer.YSMBattleMode;
+import com.ysmef.geomodel.renderer.layer.YsmWeaponPoseBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import yesman.epicfight.api.client.model.MeshPart;
@@ -20,16 +21,17 @@ import java.util.Map;
  */
 public final class YSMRuntimeBridge {
 
-    private static final ThreadLocal<LivingEntity> CURRENT_ENTITY = new ThreadLocal<>();
+    // Compatibility path when an older EFTLM lacks the optional full-render hook.
+    private static final ThreadLocal<LivingEntity> FALLBACK_ENTITY = new ThreadLocal<>();
 
     private YSMRuntimeBridge() {}
 
     public static void setCurrentEntity(LivingEntity entity) {
-        CURRENT_ENTITY.set(entity);
+        if (YsmWeaponPoseBridge.currentEntity() == null) FALLBACK_ENTITY.set(entity);
     }
 
     public static void clearCurrentEntity() {
-        CURRENT_ENTITY.remove();
+        FALLBACK_ENTITY.remove();
     }
 
     /**
@@ -38,7 +40,14 @@ public final class YSMRuntimeBridge {
      * entity's actual camera-relative render position.
      */
     public static LivingEntity getCurrentEntity() {
-        return CURRENT_ENTITY.get();
+        return YsmWeaponPoseBridge.currentEntity() instanceof LivingEntity scoped
+                ? scoped : FALLBACK_ENTITY.get();
+    }
+
+    /** Revoke any unbalanced optional hooks at a frame or world boundary. */
+    public static void resetCurrentEntities() {
+        YsmWeaponPoseBridge.clear();
+        clearCurrentEntity();
     }
 
     /**
@@ -56,7 +65,7 @@ public final class YSMRuntimeBridge {
         if (modelId == null) {
             return;
         }
-        LivingEntity entity = CURRENT_ENTITY.get();
+        LivingEntity entity = getCurrentEntity();
         if (entity == null) {
             return;
         }

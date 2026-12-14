@@ -54,7 +54,7 @@ com.ysmef.geomodel
 │   └── ScriptJson              # bedrock 动画 JSON ↔ 运行时 JSON 互转 + 相关性过滤
 ├── model/
 │   ├── EFMeshJsonWriter        # 生成 EF animmodels JSON（quad 扇形三角化、关节绑定、运行时 JSON）
-│   ├── JointTable              # EF 参考双足骨架 20 关节表（单一数据源）
+│   ├── JointTable              # GEO 关节名称兼容与 TLM 规则选择
 │   ├── MeshReleaser            # 资源释放接口（渲染路径自注册）
 │   ├── RenderBridgeRegistry    # 绘制分派接口（GpuSkinRender / CpuSkinRender）
 │   ├── TlmGeoModelParser       # TLM 非 gecko 女仆模型的几何解析
@@ -73,7 +73,7 @@ com.ysmef.geomodel
 │       ├── YSMRuntimeModel     # 运行时模型编译（骨骼表/绑定矩阵/动画编译 + 默认可见性 + 失败退避）
 │       ├── YSMPlayerAnimator   # 逐实体 molang 求值器（状态机/时间线/插值/异步双缓冲/LOD）
 │       ├── YsmBindArmature     # 按模型自身骨骼枢轴重建绑定骨架（战斗旋转轴心矫正）
-│       └── YSMRuntimeBridge    # 渲染管线 ↔ 脚本求值器桥（ThreadLocal 当前实体）
+│       └── YSMRuntimeBridge    # 按女仆渲染范围传递实体，缺少钩子时按单次绘制回退
 ├── renderer/
 │   ├── GlRenderState           # GL 状态快照/还原 + 唯一 packNormal 实现
 │   ├── RenderPaths             # 启动期触发两条路径自注册 + 着色器预编译
@@ -152,6 +152,26 @@ config/ysm_geo_compat/
 - **GL 状态自恢复**：两条直接路径都用 `GlRenderState` 快照/还原，且还原在 `finally` 中逐项守护，异常不会污染后续渲染。
 
 ---
+
+## 共享核心维护
+
+普通构建只读取本仓库的 [vendor](vendor) 源码包和 SHA-256。无需检出主模组，玩家也不用安装额外的核心模组。
+
+几何、双足关节映射、Molang、动画 JSON、渲染上下文、GL 状态等共用逻辑统一在主模组维护。源码清单由主模组的 `model-core/build.gradle` 管理。[Gradle 导入脚本](gradle/model-core.gradle) 在编译前验证源码包，生成 `build/generated/sources/modelCore` 下的私有 `com.ysmef.geomodel` 类。改动生成目录不会更新源码包。
+
+在本仓库根目录使用 JDK 17 和 PowerShell 运行以下命令。将路径替换为本机主模组目录。
+
+```powershell
+$main = '..\ysm_epicfight_compat'
+.\scripts\Sync-ModelCore.ps1 -MainProject $main -CheckOnly
+.\scripts\Sync-ModelCore.ps1 -MainProject $main
+```
+
+第一条命令比较主模组导出的内容与本仓库固定版本。第二条命令更新 `vendor/ysm-model-core-sources.zip` 和同名 `.sha256`，并执行 GEO 测试与打包。离线环境可加 `-Offline`。两份文件应一起纳入版本控制。更新后如果测试失败，请先核查差异，脚本不会自动回滚。
+
+- `JointTable.PROFILE` 选择 TLM 关节命名和空定位骨规则。`TlmGeoModelParser` 保留普通 TLM 模型的坐标约定。模型包扫描、EFTLM 优先级、变体、配置及同步通道由本项目维护。
+- `TlmBipedParityTest` 在本地 TLM 1.5.3 的 234 个模型上核对每一根骨骼的关节与直接映射标记。更新 TLM 或有意变更映射时，先检查逐模型差异，再决定是否更新基准。
+- Java 核心库及源码包都不放入游戏的 `mods` 目录。EFTLM 内嵌的是最终的 GEO 模组 JAR。上游样本与编译依赖各自独立，更新样本不会替换本项目的 `libs/ef_tlm-1.1.1.jar`。
 
 ## 构建
 
