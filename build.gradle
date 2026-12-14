@@ -74,6 +74,13 @@ mixin {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
+processResources {
+    inputs.property 'mod_version', mod_version
+    filesMatching('META-INF/mods.toml') {
+        expand(mod_version: mod_version)
+    }
+}
+
 repositories {
     flatDir {
         dir 'libs'
@@ -126,3 +133,19 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 apply from: 'gradle/model-core.gradle'
+
+// Hash the actual distributable after ForgeGradle has reobfuscated it.
+tasks.register('releaseChecksum') {
+    group = 'distribution'
+    description = 'Test the mod and write a SHA-256 file beside the reobfuscated jar.'
+    dependsOn 'test', 'reobfJar'
+    def artifact = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def checksum = artifact.map { new File(it.asFile.path + '.sha256') }
+    inputs.file(artifact)
+    outputs.file(checksum)
+    doLast {
+        File binary = artifact.get().asFile
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(binary.bytes)
+        checksum.get().setText(java.util.HexFormat.of().formatHex(digest) + '  ' + binary.name + '\n', 'UTF-8')
+    }
+}
